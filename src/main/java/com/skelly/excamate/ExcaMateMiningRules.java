@@ -1,9 +1,11 @@
 package com.skelly.excamate;
 
 import com.skelly.excamate.config.ExcaMateConfig;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.WeatheringCopperCollection;
@@ -50,6 +52,16 @@ public final class ExcaMateMiningRules {
         Blocks.TUFF_BRICK_SLAB, Blocks.TUFF_BRICK_STAIRS, Blocks.TUFF_BRICK_WALL,
         Blocks.POLISHED_TUFF_SLAB, Blocks.POLISHED_TUFF_STAIRS, Blocks.POLISHED_TUFF_WALL,
         Blocks.CALCITE, Blocks.DRIPSTONE_BLOCK,
+        // Sulfur caves
+        Blocks.CINNABAR, Blocks.CINNABAR_SLAB, Blocks.CINNABAR_STAIRS, Blocks.CINNABAR_WALL,
+        Blocks.POLISHED_CINNABAR, Blocks.POLISHED_CINNABAR_SLAB, Blocks.POLISHED_CINNABAR_STAIRS,
+        Blocks.POLISHED_CINNABAR_WALL, Blocks.CINNABAR_BRICKS, Blocks.CINNABAR_BRICK_SLAB,
+        Blocks.CINNABAR_BRICK_STAIRS, Blocks.CINNABAR_BRICK_WALL, Blocks.CHISELED_CINNABAR,
+        Blocks.SULFUR, Blocks.POTENT_SULFUR, Blocks.SULFUR_SLAB, Blocks.SULFUR_STAIRS,
+        Blocks.SULFUR_WALL, Blocks.POLISHED_SULFUR, Blocks.POLISHED_SULFUR_SLAB,
+        Blocks.POLISHED_SULFUR_STAIRS, Blocks.POLISHED_SULFUR_WALL, Blocks.SULFUR_BRICKS,
+        Blocks.SULFUR_BRICK_SLAB, Blocks.SULFUR_BRICK_STAIRS, Blocks.SULFUR_BRICK_WALL,
+        Blocks.CHISELED_SULFUR, Blocks.SULFUR_SPIKE,
         // Sandstone
         Blocks.SANDSTONE, Blocks.CHISELED_SANDSTONE, Blocks.SMOOTH_SANDSTONE, Blocks.CUT_SANDSTONE,
         Blocks.RED_SANDSTONE, Blocks.CHISELED_RED_SANDSTONE, Blocks.SMOOTH_RED_SANDSTONE, Blocks.CUT_RED_SANDSTONE,
@@ -86,7 +98,7 @@ public final class ExcaMateMiningRules {
     );
 
     private static final Set<@NotNull Block> SOIL_BLOCKS = Set.of(
-        Blocks.DIRT, Blocks.COARSE_DIRT, Blocks.PODZOL, Blocks.MYCELIUM, Blocks.GRAVEL,
+        Blocks.DIRT, Blocks.GRASS_BLOCK, Blocks.COARSE_DIRT, Blocks.PODZOL, Blocks.MYCELIUM, Blocks.GRAVEL,
         Blocks.SAND, Blocks.RED_SAND, Blocks.CLAY,
         Blocks.SOUL_SAND, Blocks.SOUL_SOIL, Blocks.MUD, Blocks.SNOW_BLOCK
     );
@@ -115,24 +127,33 @@ public final class ExcaMateMiningRules {
 
     private static final Set<@NotNull Block> WOOD_BLOCKS = Set.of(
         Blocks.OAK_LOG, Blocks.SPRUCE_LOG, Blocks.BIRCH_LOG, Blocks.JUNGLE_LOG, Blocks.ACACIA_LOG,
-        Blocks.DARK_OAK_LOG, Blocks.MANGROVE_LOG, Blocks.CHERRY_LOG, Blocks.BAMBOO_BLOCK,
+        Blocks.DARK_OAK_LOG, Blocks.PALE_OAK_LOG, Blocks.MANGROVE_LOG, Blocks.CHERRY_LOG,
+        Blocks.POPLAR_LOG, Blocks.BAMBOO_BLOCK,
         Blocks.OAK_WOOD, Blocks.SPRUCE_WOOD, Blocks.BIRCH_WOOD, Blocks.JUNGLE_WOOD, Blocks.ACACIA_WOOD,
-        Blocks.DARK_OAK_WOOD, Blocks.MANGROVE_WOOD, Blocks.CHERRY_WOOD, Blocks.STRIPPED_OAK_LOG,
+        Blocks.DARK_OAK_WOOD, Blocks.PALE_OAK_WOOD, Blocks.MANGROVE_WOOD, Blocks.CHERRY_WOOD,
+        Blocks.POPLAR_WOOD, Blocks.STRIPPED_OAK_LOG,
         Blocks.STRIPPED_SPRUCE_LOG, Blocks.STRIPPED_BIRCH_LOG, Blocks.STRIPPED_JUNGLE_LOG,
         Blocks.STRIPPED_ACACIA_LOG, Blocks.STRIPPED_DARK_OAK_LOG, Blocks.STRIPPED_MANGROVE_LOG,
-        Blocks.STRIPPED_CHERRY_LOG, Blocks.STRIPPED_OAK_WOOD, Blocks.STRIPPED_SPRUCE_WOOD,
+        Blocks.STRIPPED_PALE_OAK_LOG, Blocks.STRIPPED_CHERRY_LOG, Blocks.STRIPPED_POPLAR_LOG,
+        Blocks.STRIPPED_OAK_WOOD, Blocks.STRIPPED_SPRUCE_WOOD,
         Blocks.STRIPPED_BIRCH_WOOD, Blocks.STRIPPED_JUNGLE_WOOD, Blocks.STRIPPED_ACACIA_WOOD,
         Blocks.STRIPPED_DARK_OAK_WOOD, Blocks.STRIPPED_MANGROVE_WOOD, Blocks.STRIPPED_CHERRY_WOOD,
+        Blocks.STRIPPED_PALE_OAK_WOOD, Blocks.STRIPPED_POPLAR_WOOD,
         Blocks.OAK_PLANKS, Blocks.SPRUCE_PLANKS, Blocks.BIRCH_PLANKS, Blocks.JUNGLE_PLANKS,
-        Blocks.ACACIA_PLANKS, Blocks.DARK_OAK_PLANKS, Blocks.MANGROVE_PLANKS, Blocks.CHERRY_PLANKS,
+        Blocks.ACACIA_PLANKS, Blocks.DARK_OAK_PLANKS, Blocks.PALE_OAK_PLANKS, Blocks.MANGROVE_PLANKS,
+        Blocks.CHERRY_PLANKS, Blocks.POPLAR_PLANKS,
         Blocks.BAMBOO_PLANKS, Blocks.OAK_SLAB, Blocks.SPRUCE_SLAB, Blocks.BIRCH_SLAB, Blocks.JUNGLE_SLAB,
-        Blocks.ACACIA_SLAB, Blocks.DARK_OAK_SLAB, Blocks.MANGROVE_SLAB, Blocks.CHERRY_SLAB, Blocks.BAMBOO_SLAB,
+        Blocks.ACACIA_SLAB, Blocks.DARK_OAK_SLAB, Blocks.PALE_OAK_SLAB, Blocks.MANGROVE_SLAB,
+        Blocks.CHERRY_SLAB, Blocks.POPLAR_SLAB, Blocks.BAMBOO_SLAB,
         Blocks.OAK_STAIRS, Blocks.SPRUCE_STAIRS, Blocks.BIRCH_STAIRS, Blocks.JUNGLE_STAIRS,
-        Blocks.ACACIA_STAIRS, Blocks.DARK_OAK_STAIRS, Blocks.MANGROVE_STAIRS, Blocks.CHERRY_STAIRS,
+        Blocks.ACACIA_STAIRS, Blocks.DARK_OAK_STAIRS, Blocks.PALE_OAK_STAIRS, Blocks.MANGROVE_STAIRS,
+        Blocks.CHERRY_STAIRS, Blocks.POPLAR_STAIRS,
         Blocks.BAMBOO_STAIRS, Blocks.OAK_FENCE, Blocks.SPRUCE_FENCE, Blocks.BIRCH_FENCE, Blocks.JUNGLE_FENCE,
-        Blocks.ACACIA_FENCE, Blocks.DARK_OAK_FENCE, Blocks.MANGROVE_FENCE, Blocks.CHERRY_FENCE,
+        Blocks.ACACIA_FENCE, Blocks.DARK_OAK_FENCE, Blocks.PALE_OAK_FENCE, Blocks.MANGROVE_FENCE,
+        Blocks.CHERRY_FENCE, Blocks.POPLAR_FENCE,
         Blocks.OAK_FENCE_GATE, Blocks.SPRUCE_FENCE_GATE, Blocks.BIRCH_FENCE_GATE, Blocks.JUNGLE_FENCE_GATE,
-        Blocks.ACACIA_FENCE_GATE, Blocks.DARK_OAK_FENCE_GATE, Blocks.MANGROVE_FENCE_GATE, Blocks.CHERRY_FENCE_GATE,
+        Blocks.ACACIA_FENCE_GATE, Blocks.DARK_OAK_FENCE_GATE, Blocks.PALE_OAK_FENCE_GATE,
+        Blocks.MANGROVE_FENCE_GATE, Blocks.CHERRY_FENCE_GATE, Blocks.POPLAR_FENCE_GATE,
         Blocks.BOOKSHELF, Blocks.CRAFTING_TABLE, Blocks.COMPOSTER, Blocks.LECTERN,
         Blocks.JUKEBOX, Blocks.NOTE_BLOCK, Blocks.BEEHIVE, Blocks.BEE_NEST,
         Blocks.CHORUS_PLANT,
@@ -209,24 +230,37 @@ public final class ExcaMateMiningRules {
         ItemStack heldItem = player.getMainHandItem();
         if (heldItem.isEmpty()) return false;
 
-        if (isPickaxeMineableBlock(state) || isOreBlock(state)) {
+        // Use vanilla mining tags as well as ExcaMate's default categories. This is
+        // important for extra allow-listed blocks: they may not appear in our curated
+        // defaults, but their block tags still identify the appropriate tool.
+        if (isPickaxeMineableBlock(state) || isOreBlock(state) || state.is(BlockTags.MINEABLE_WITH_PICKAXE)) {
             if (heldItem.is(ItemTags.PICKAXES) && heldItem.isCorrectToolForDrops(state)) return true;
         }
 
-        if (isWoodBlock(state)) {
+        if (isWoodBlock(state) || state.is(BlockTags.MINEABLE_WITH_AXE)) {
             if (heldItem.is(ItemTags.AXES) && heldItem.isCorrectToolForDrops(state)) return true;
         }
 
-        if (isSoilBlock(state)) {
+        if (isSoilBlock(state) || state.is(BlockTags.MINEABLE_WITH_SHOVEL)) {
             if (heldItem.is(ItemTags.SHOVELS) && heldItem.isCorrectToolForDrops(state)) return true;
         }
 
-        if (isPlantBlock(state)) {
+        if (isPlantBlock(state) || state.is(BlockTags.MINEABLE_WITH_HOE)) {
             // Crops/tall plants aren't in vanilla's mineable/hoe tag (only leaves, hay, sculk, etc. are),
             // so isCorrectToolForDrops would reject them — the hoe is ExcaMate's own plant-category tool, not vanilla's.
             if (heldItem.is(ItemTags.HOES)) return true;
             // Bamboo is instantly broken by swords in vanilla — sword-specific carve-out
             if (state.getBlock() == Blocks.BAMBOO && heldItem.is(ItemTags.SWORDS)) return true;
+        }
+
+        // Shears use vanilla speed tags rather than a mineable/shears tag. This keeps wool,
+        // leaves, and other explicitly allow-listed shearable blocks opt-in while still honoring
+        // their vanilla preferred tool.
+        if (heldItem.is(Items.SHEARS)
+            && (state.is(BlockTags.SHEARS_EXTREME_BREAKING_SPEED)
+                || state.is(BlockTags.SHEARS_MAJOR_BREAKING_SPEED)
+                || state.is(BlockTags.SHEARS_MINOR_BREAKING_SPEED))) {
+            return true;
         }
 
         return false;

@@ -9,16 +9,20 @@ import com.skelly.excamate.ExcaMateXpCapture;
 import com.skelly.excamate.config.ExcaMateConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerPlayerGameMode;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.Tool;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -43,12 +47,6 @@ import java.util.Set;
 public abstract class ServerPlayerGameModeMixin {
     // Radius (in blocks) within which disconnected ore nodes of the same type are swept into the vein.
     private static final int ORE_STRAGGLER_SEARCH_RADIUS = 4;
-    // Matches the vanilla hunger cost for breaking one block (ServerPlayerGameMode#destroyBlock
-    // does not charge exhaustion itself in this version, so ExcaMate applies it manually).
-    private static final float EXHAUSTION_PER_EXTRA_BLOCK = 0.005F;
-    // Max distance from the player at which vein-connected blocks may be mined.
-    // Prevents a vein from reaching blocks the player could not otherwise interact with.
-    private static final double VEIN_MAX_REACH = 6.0;
     // Fixed pickup-sweep size for cascading plants (chorus, bamboo, sugar cane, etc.), anchored on
     // the block the player actually broke. Generous enough to cover any vanilla structure of these
     // types, since the real extent can't be measured after vanilla's own collapse has already run.
@@ -247,10 +245,6 @@ public abstract class ServerPlayerGameModeMixin {
 
             if (!excamate$isVeinMiningActive() || excamate$getSafeExtraToolUses() <= 0) break;
         }
-
-        if (extraBlocksBroken > 0) {
-            player.causeFoodExhaustion(EXHAUSTION_PER_EXTRA_BLOCK * extraBlocksBroken);
-        }
     }
 
     private List<@NotNull BlockPos> excamate$collectExcavationVolume(@NotNull BlockPos startPos, @NotNull BlockState startState, int maxBlocks) {
@@ -299,35 +293,45 @@ public abstract class ServerPlayerGameModeMixin {
     }
 
     private void excamate$breakCollectedBlocks(List<@NotNull BlockPos> blocksToMine, @NotNull List<@NotNull BlockPos> minedPositions) {
-        int extraBlocksBroken = 0;
-
         // Extra blocks still go through vanilla destroyBlock/playerDestroy so drops, Fortune,
-        // Silk Touch, sounds, and durability stay vanilla. The Block XP mixin only converts
-        // vanilla-calculated XP orb amounts into direct XP while the outer capture is active.
+        // Silk Touch, exhaustion, and normal tool durability stay vanilla. Zero-hardness blocks
+        // need the fallback in excamate$breakExcaMateBlock because vanilla deliberately skips them.
+        // The Block XP mixin only converts vanilla-calculated XP orb amounts into direct XP while
+        // the outer capture is active.
         for (BlockPos blockPos : blocksToMine) {
             if (!excamate$isVeinMiningActive() || excamate$getSafeExtraToolUses() <= 0) break;
 
             if (excamate$breakExcaMateBlock(blockPos)) {
                 minedPositions.add(blockPos);
-                extraBlocksBroken++;
             }
-        }
-
-        // ServerPlayerGameMode#destroyBlock does not charge food exhaustion in this version,
-        // so apply the vanilla-sized block break cost once for the extra vein blocks only.
-        if (extraBlocksBroken > 0) {
-            player.causeFoodExhaustion(EXHAUSTION_PER_EXTRA_BLOCK * extraBlocksBroken);
         }
     }
 
     private boolean excamate$breakExcaMateBlock(@NotNull BlockPos blockPos) {
         boolean wasProcessingExcaMateBreak = excamate$processingExcaMateBreak;
         BlockState state = level.getBlockState(blockPos);
+        ItemStack heldItem = player.getMainHandItem();
+        int zeroHardnessToolDamage = excamate$getZeroHardnessToolDamage(blockPos, state, heldItem);
         excamate$breakingBlock = true;
         excamate$processingExcaMateBreak = true;
         try {
             boolean destroyed = destroyBlock(blockPos);
             if (destroyed) {
+                // Direct server-side destroyBlock calls do not traverse the client action path
+                // that broadcasts vanilla break feedback, so emit the standard event explicitly.
+                level.levelEvent(
+                    null,
+                    LevelEvent.PARTICLES_AND_SOUND_DESTROY_BLOCK,
+                    blockPos,
+                    Block.getId(state)
+                );
+
+                // Vanilla does not damage tools on zero-hardness blocks such as sugar cane.
+                // Charge ExcaMate's automated extra block using the tool component's vanilla
+                // damage-per-block value, preserving Unbreaking and break behavior.
+                if (zeroHardnessToolDamage > 0) {
+                    heldItem.hurtAndBreak(zeroHardnessToolDamage, player, EquipmentSlot.MAINHAND);
+                }
                 excamate$tryReplantAfterBreak(blockPos, state);
             }
 
@@ -336,6 +340,16 @@ public abstract class ServerPlayerGameModeMixin {
             excamate$breakingBlock = false;
             excamate$processingExcaMateBreak = wasProcessingExcaMateBreak;
         }
+    }
+
+    private int excamate$getZeroHardnessToolDamage(
+        @NotNull BlockPos blockPos,
+        @NotNull BlockState state,
+        @NotNull ItemStack heldItem
+    ) {
+        if (!heldItem.isDamageableItem() || state.getDestroySpeed(level, blockPos) != 0.0F) return 0;
+
+        return excamate$getToolDamagePerBlock(heldItem);
     }
 
     private List<@NotNull BlockPos> excamate$collectConnectedVein(@NotNull BlockPos startPos, @NotNull BlockState startState, int maxBlocks) {
@@ -399,7 +413,8 @@ public abstract class ServerPlayerGameModeMixin {
         @NotNull BlockState candidateState = level.getBlockState(candidate);
         return !candidateState.isAir()
             && ExcaMateMiningRules.isSameOreType(startState, candidateState)
-            && excamate$canMineWithExcaMate(candidate, candidateState);
+            && excamate$canMineWithExcaMate(candidate, candidateState)
+            && excamate$isInMiningRange(candidate);
     }
 
     private boolean excamate$isMatchingMineableNeighbor(@NotNull BlockPos pos, @NotNull BlockState startState) {
@@ -465,10 +480,9 @@ public abstract class ServerPlayerGameModeMixin {
     }
 
     private boolean excamate$isInMiningRange(@NotNull BlockPos pos) {
-        double dx = player.getX() - (pos.getX() + 0.5);
-        double dy = player.getY() - (pos.getY() + 0.5);
-        double dz = player.getZ() - (pos.getZ() + 0.5);
-        return Math.sqrt(dx * dx + dy * dy + dz * dz) <= VEIN_MAX_REACH;
+        // Match ServerPlayerGameMode's normal block-action reach check. This automatically
+        // respects the player's block interaction range attribute and any modifiers to it.
+        return player.isWithinBlockInteractionRange(pos, 1.0);
     }
 
     private int excamate$getSafeExtraToolUses() {
@@ -476,7 +490,16 @@ public abstract class ServerPlayerGameModeMixin {
         if (heldItem.isEmpty()) return 0;
         if (!heldItem.isDamageableItem()) return Integer.MAX_VALUE;
 
-        return Math.max(0, heldItem.getMaxDamage() - heldItem.getDamageValue() - 1);
+        int damagePerBlock = excamate$getToolDamagePerBlock(heldItem);
+        if (damagePerBlock <= 0) return Integer.MAX_VALUE;
+
+        int safeRemainingDamage = Math.max(0, heldItem.getMaxDamage() - heldItem.getDamageValue() - 1);
+        return safeRemainingDamage / damagePerBlock;
+    }
+
+    private int excamate$getToolDamagePerBlock(@NotNull ItemStack heldItem) {
+        Tool tool = heldItem.get(DataComponents.TOOL);
+        return tool == null ? 0 : tool.damagePerBlock();
     }
 
     private int excamate$getConfiguredExtraBlockLimit(@NotNull ExcaMateMode mode) {

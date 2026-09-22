@@ -1,5 +1,6 @@
 package com.skelly.excamate.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.skelly.excamate.ExcaMate;
 import com.skelly.excamate.ExcaMateNetworking;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -8,13 +9,12 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.api.ClientModInitializer;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
 
 public class ExcaMateClient implements ClientModInitializer {
     private static final String VEIN_MINE_KEY_TRANSLATION = "key.excamate.vein_mine";
     private static final String CYCLE_MODE_KEY_TRANSLATION = "key.excamate.cycle_mode";
-    private static final int DEFAULT_VEIN_MINE_KEY = GLFW.GLFW_KEY_V;
-    private static final int DEFAULT_CYCLE_MODE_KEY = GLFW.GLFW_KEY_B;
+    private static final int DEFAULT_VEIN_MINE_KEY = InputConstants.KEY_V;
+    private static final int DEFAULT_CYCLE_MODE_KEY = InputConstants.KEY_B;
 
     public static KeyMapping veinMineKey;
     public static KeyMapping cycleModeKey;

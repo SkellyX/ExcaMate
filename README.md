@@ -2,14 +2,14 @@
 
 ExcaMate is an efficient Fabric mining companion that lets you vein mine ores, branch mine tunnels, and excavate 3x3x3 areas much faster, with optional auto-pickup for drops and direct XP collection.
 
-## ExcaMate 1.3.0
+## ExcaMate 1.4.1
 
 ### Compatibility
 
-- Updated for Minecraft 26.2.
-- Updated to Fabric Loader 0.19.3.
-- Updated Fabric API support and tested against Fabric API 0.156.0+26.2.
-- Improved compatibility with newer Fabric API versions within the Minecraft 26.2 release line.
+- Support for the full Minecraft 26.3 release.
+- Updated to Fabric Loader 0.19.5.
+- Updated Fabric API support to Fabric API 0.160.5+26.3.
+- Restored the optional in-game configuration screen with Mod Menu 21.0.0-beta.1 and Cloth Config 26.3.158. JSON configuration also remains available.
 
 ### New Feature: Auto-Replant Crops
 
@@ -39,10 +39,20 @@ Pickaxe:
 - Tuff
 - Calcite
 - Dripstone
+- Cinnabar, polished cinnabar, cinnabar bricks, and their variants
+- Sulfur, potent sulfur, polished sulfur, sulfur bricks, and their variants
+- Sulfur spikes
 - Blackstone
 - Blackstone slabs, stairs and walls
 - Chiseled blackstone
 - Gilded blackstone
+
+#### Overworld Wood
+
+Axe:
+
+- Pale oak wood and its supported building variants
+- Poplar wood and its supported building variants
 
 #### The Nether
 
@@ -148,16 +158,19 @@ Shovel:
   - Pickaxes: stone and ores.
   - Axes: logs and wood.
   - Shovels: dirt, sand, gravel, clay, and similar shovel blocks.
+  - Shears: explicitly allow-listed blocks in Minecraft's shear-speed tags, including wool and leaves.
 - Smart durability handling so ExcaMate stops before breaking your tool.
 - Supports Unbreaking.
 - Respects Silk Touch and Fortune.
+- Uses Minecraft's block-interaction range for normal veins and disconnected ore nodes.
+- Broadcasts vanilla destruction sounds and particles for extra mined blocks.
 - Optional direct XP collection.
 - Optional item auto-pickup.
 - Optional auto-torch placement in Branch mode when torches are in your off-hand.
 - Optional automatic crop replanting using seeds or crops in your off-hand.
 - Configurable block limits per mode.
 - Configurable allowlists and blocklists for mass mining and auto-pickup.
-- In-game configuration through Mod Menu and Cloth Config.
+- JSON configuration and optional in-game configuration through Mod Menu and Cloth Config.
 - Safety checks for protected or special blocks.
 
 ## Controls
@@ -192,15 +205,13 @@ Mined drops go directly into your inventory when possible. If your inventory is 
 
 XP can be awarded instantly without spawning XP orbs, making mining smoother and reducing orb clutter.
 
-Both features are configurable from ExcaMate's in-game settings screen.
+Both features are configurable in-game when Mod Menu and Cloth Config are installed, or in `config/excamate.json`.
 
 ## Configuration
 
-ExcaMate can be configured in-game through **Mod Menu**.
+With Mod Menu and Cloth Config installed, open **Mods**, select **ExcaMate**, then click **Configure**. You can also edit `config/excamate.json` directly.
 
-Open **Mods**, select **ExcaMate**, then click **Configure**. The settings screen saves changes immediately, so singleplayer changes apply without restarting Minecraft.
-
-The in-game settings screen includes:
+The configuration includes:
 
 - **General**
   - Auto-pickup drops
@@ -248,8 +259,8 @@ You can still edit `config/excamate.json` manually if preferred. New config file
 
 ## Requirements
 
-- Minecraft `26.2`
-- Fabric Loader `0.19.3` or newer
+- Minecraft `26.3`
+- Fabric Loader `0.19.5` or newer
 - Fabric API
 - Java `25` or newer
 
