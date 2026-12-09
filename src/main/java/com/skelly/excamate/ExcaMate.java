@@ -15,7 +15,6 @@ public class ExcaMate implements ModInitializer {
 		LOGGER.info("ExcaMate initializing...");
 		config = ExcaMateConfig.load();
 		ExcaMateNetworking.register();
-		ExcaMateDropSweeper.register();
 		LOGGER.info(
 			"ExcaMate loaded! Auto-pickup: {}, auto-XP: {}, mode limits: vein={}, branch={}, excavation={}, default mode: {}",
 			config.autoPickup,

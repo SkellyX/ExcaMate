@@ -2,16 +2,18 @@
 
 ExcaMate is an efficient Fabric mining companion that lets you vein mine ores, branch mine tunnels, and excavate 3x3x3 areas much faster, with optional auto-pickup for drops and direct XP collection.
 
-## ExcaMate 1.4.1
+## ExcaMate 1.5.0 for Minecraft 26.4
 
-### Compatibility
+ExcaMate 1.5.0 supports Minecraft Java Edition 26.4 (Deep Freeze). Minecraft 26.3 players can use [ExcaMate 1.4.1](https://github.com/SkellyX/ExcaMate/releases/tag/v1.4.1). See the [changelog](CHANGELOG.md) for the full list of changes.
 
-- Support for the full Minecraft 26.3 release.
-- Updated to Fabric Loader 0.19.5.
-- Updated Fabric API support to Fabric API 0.160.5+26.3.
-- Restored the optional in-game configuration screen with Mod Menu 21.0.0-beta.1 and Cloth Config 26.3.158. JSON configuration also remains available.
+### Deep Freeze blocks
 
-### New Feature: Auto-Replant Crops
+- **Pickaxe:** Calcite pillars, slabs, stairs and walls, polished calcite and polished calcite brick sets, packed ice bricks and their slab, stair and wall variants, chiseled packed ice, chiseled soulshale, and ice crystals.
+- **Shovel:** Snow bricks and their slab, stair and wall variants.
+- **Brittle ice:** Add `minecraft:brittle_ice` to the extra vein mine allowlist. Use a pickaxe with Silk Touch to collect the block.
+- **Safety:** ExcaMate skips icicles and skips automated mining of blocks that support attached icicles or ice crystals.
+
+### Auto-Replant Crops
 
 ExcaMate can now automatically replant crops after harvesting them.
 
@@ -29,7 +31,7 @@ Supported crops:
 
 Auto-replanting can be turned off in ExcaMate's settings.
 
-### New Vein-Mineable Blocks
+### Additional Vein-Mineable Blocks
 
 #### Mining & Stone
 
@@ -199,7 +201,7 @@ ExcaMate can automatically collect drops and XP during ExcaMate mining, keeping 
 
 **Item Auto-Pickup**
 
-Mined drops go directly into your inventory when possible. If your inventory is full, remaining items drop into the world normally.
+Mined drops go directly into your inventory when possible. If your inventory is full, remaining items drop into the world normally. With ExcaMate active, empty-hand breaks of bamboo, sugar cane, cactus, and kelp can collect both the first drop and drops from the resulting vanilla collapse. Extra blocks broken by ExcaMate still require an eligible tool.
 
 **Direct XP Collection**
 
@@ -230,7 +232,7 @@ The configuration includes:
 
 Block lists use a searchable block selector, so you can search for blocks like `obsidian`, `hay block`, or `gravel` without typing full block IDs manually.
 
-Block limits are total action limits. The first block you break manually counts toward the limit. Excavate defaults to `27`, which allows a full 3x3x3 excavation where all blocks are valid.
+Block limits count the first block you break manually and each extra block ExcaMate breaks. Excavate defaults to `27`, which allows a full 3x3x3 excavation where all blocks are valid. Plants that collapse through vanilla support updates can drop additional items.
 
 `extraVeinMineAllowList` adds extra blocks ExcaMate can mass-mine on top of its normal supported blocks. `veinMineBlockList` prevents listed blocks from being mass-mined.
 
@@ -259,10 +261,11 @@ You can still edit `config/excamate.json` manually if preferred. New config file
 
 ## Requirements
 
-- Minecraft `26.3`
-- Fabric Loader `0.19.5` or newer
-- Fabric API
+- Minecraft Java Edition `26.4`
+- Fabric Loader `0.20.1` or newer
+- Fabric API `0.169.3+26.4` or a newer build compatible with Minecraft 26.4
 - Java `25` or newer
+- Optional client settings screen using Mod Menu `22.0.0-rc.1` and Cloth Config `26.4.162`. JSON configuration is also available.
 
 
 ## License

@@ -1,7 +1,10 @@
 package com.skelly.excamate.mixin;
 
 import com.skelly.excamate.ExcaMate;
-import com.skelly.excamate.ExcaMateDropSweeper;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.skelly.excamate.ExcaMateCascadePickup;
+import com.skelly.excamate.ExcaMateDropPickup;
 import com.skelly.excamate.ExcaMateMode;
 import com.skelly.excamate.ExcaMateMiningRules;
 import com.skelly.excamate.ExcaMateNetworking;
@@ -15,17 +18,17 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerPlayerGameMode;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.Tool;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.AbstractCrystalClusterBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LevelEvent;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.SpeleothemBlock;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -44,17 +47,9 @@ import java.util.Queue;
 import java.util.Set;
 
 @Mixin(ServerPlayerGameMode.class)
-public abstract class ServerPlayerGameModeMixin {
+public abstract class ServerPlayerGameModeMixin implements ExcaMateDropPickup {
     // Radius (in blocks) within which disconnected ore nodes of the same type are swept into the vein.
     private static final int ORE_STRAGGLER_SEARCH_RADIUS = 4;
-    // Fixed pickup-sweep size for cascading plants (chorus, bamboo, sugar cane, etc.), anchored on
-    // the block the player actually broke. Generous enough to cover any vanilla structure of these
-    // types, since the real extent can't be measured after vanilla's own collapse has already run.
-    private static final double CASCADE_SWEEP_HORIZONTAL_RADIUS = 6.0;
-    private static final double CASCADE_SWEEP_VERTICAL_RADIUS = 32.0;
-    // Vanilla cascades these structures one segment per tick, so the sweep needs to keep
-    // running for a couple of seconds after the break, not just once.
-    private static final int CASCADE_SWEEP_DURATION_TICKS = 40;
 
     // Pairs the pos and state of the block that triggered ExcaMate so the RETURN inject can find them.
     private record PendingBreak(@NotNull BlockPos pos, @NotNull BlockState state) {}
@@ -108,6 +103,18 @@ public abstract class ServerPlayerGameModeMixin {
         }
     }
 
+    @WrapOperation(method = "destroyBlock", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/server/level/ServerLevel;removeBlock(Lnet/minecraft/core/BlockPos;Z)Z"))
+    private boolean excamate$attributePlantCollapse(ServerLevel world, BlockPos pos, boolean moving,
+                                                     Operation<Boolean> remove) {
+        BlockState state = world.getBlockState(pos);
+        if (excamate$shouldAutoPickupExcaMateDrops(state)) {
+            return ExcaMateCascadePickup.duringBreak(player, world, pos, state.getBlock(),
+                () -> remove.call(world, pos, moving));
+        }
+        return remove.call(world, pos, moving);
+    }
+
     @Inject(method = "destroyBlock", at = @At("RETURN"))
     private void excamate$destroyAndStash(@NotNull BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
         if (!cir.getReturnValue()) {
@@ -137,8 +144,6 @@ public abstract class ServerPlayerGameModeMixin {
         try {
             excamate$tryReplantAfterBreak(pos, brokenState);
 
-            // excamate$mineExcaMateBlocks does its own post-batch pickup sweep (covering
-            // this block plus any extras), gated the same way shouldAutoPickupExcaMateDrops is.
             if (excamate$isVeinMiningActive()) {
                 excamate$mineExcaMateBlocks(pos, brokenState);
             }
@@ -156,13 +161,6 @@ public abstract class ServerPlayerGameModeMixin {
     }
 
     private void excamate$mineExcaMateBlocks(@NotNull BlockPos startPos, @NotNull BlockState startState) {
-        // Tracks every position broken this swing (the initial block plus any extras) so a single
-        // pickup sweep can cover the whole worked area afterward. Some plants (chorus, bamboo, sugar
-        // cane) cascade-break and drop items away from where they were actually targeted, so sweeping
-        // only around each individually-broken position misses those scattered drops.
-        List<@NotNull BlockPos> minedPositions = new ArrayList<>();
-        minedPositions.add(startPos);
-
         ExcaMateMode mode = ExcaMateNetworking.getMode(player);
         int maxBlocks = Math.min(excamate$getConfiguredExtraBlockLimit(mode), excamate$getSafeExtraToolUses());
 
@@ -170,7 +168,7 @@ public abstract class ServerPlayerGameModeMixin {
             // Branch mode breaks blocks step-by-step so it can place torches after each pair;
             // Vein and Excavate collect all positions first then break them in one pass.
             if (mode == ExcaMateMode.BRANCH_1X2) {
-                excamate$mineBranchTunnel(startState, maxBlocks, minedPositions);
+                excamate$mineBranchTunnel(startState, maxBlocks);
             } else {
                 // The selected mode is universal; strict tool checks decide which blocks each held tool may include.
                 List<@NotNull BlockPos> blocksToMine = switch (mode) {
@@ -178,28 +176,10 @@ public abstract class ServerPlayerGameModeMixin {
                     case EXCAVATE_3X3 -> excamate$collectExcavationVolume(startPos, startState, maxBlocks);
                     default -> List.of();
                 };
-                excamate$breakCollectedBlocks(blocksToMine, minedPositions);
+                excamate$breakCollectedBlocks(blocksToMine);
             }
         }
 
-        if (excamate$shouldAutoPickupExcaMateDrops(startState)) {
-            if (ExcaMateMiningRules.isCascadingPlantBlock(startState)) {
-                // Vanilla schedules each cascading segment's destruction a tick after the one
-                // below/beside it breaks, so a tall structure collapses one link per tick rather
-                // than all at once. A single sweep right now only catches whatever has already
-                // dropped; ExcaMateDropSweeper re-sweeps the same area for the next couple of
-                // seconds so later waves of the cascade get picked up too.
-                AABB sweepArea = excamate$cascadeSweepArea(startPos);
-                excamate$stashDropsIn(sweepArea);
-                ExcaMateDropSweeper.schedule(player, sweepArea, CASCADE_SWEEP_DURATION_TICKS);
-            } else {
-                excamate$stashDropsAround(minedPositions);
-            }
-        }
-    }
-
-    private static @NotNull AABB excamate$cascadeSweepArea(@NotNull BlockPos startPos) {
-        return new AABB(startPos).inflate(CASCADE_SWEEP_HORIZONTAL_RADIUS, CASCADE_SWEEP_VERTICAL_RADIUS, CASCADE_SWEEP_HORIZONTAL_RADIUS);
     }
 
     private List<@NotNull BlockPos> excamate$collectVeinModeBlocks(@NotNull BlockPos startPos, @NotNull BlockState startState, int maxBlocks) {
@@ -211,7 +191,7 @@ public abstract class ServerPlayerGameModeMixin {
         return blocksToMine;
     }
 
-    private void excamate$mineBranchTunnel(@NotNull BlockState startState, int maxBlocks, @NotNull List<@NotNull BlockPos> minedPositions) {
+    private void excamate$mineBranchTunnel(@NotNull BlockState startState, int maxBlocks) {
         Direction facing = player.getDirection();
         BlockPos playerFeet = player.blockPosition();
         int extraBlocksBroken = 0;
@@ -224,7 +204,6 @@ public abstract class ServerPlayerGameModeMixin {
                 && excamate$getSafeExtraToolUses() > 0
                 && excamate$isValidPatternBlock(lower, startState)
                 && excamate$breakExcaMateBlock(lower)) {
-                minedPositions.add(lower);
                 extraBlocksBroken++;
                 brokeBlockThisStep = true;
             }
@@ -234,7 +213,6 @@ public abstract class ServerPlayerGameModeMixin {
                 && excamate$getSafeExtraToolUses() > 0
                 && excamate$isValidPatternBlock(upper, startState)
                 && excamate$breakExcaMateBlock(upper)) {
-                minedPositions.add(upper);
                 extraBlocksBroken++;
                 brokeBlockThisStep = true;
             }
@@ -292,7 +270,7 @@ public abstract class ServerPlayerGameModeMixin {
         };
     }
 
-    private void excamate$breakCollectedBlocks(List<@NotNull BlockPos> blocksToMine, @NotNull List<@NotNull BlockPos> minedPositions) {
+    private void excamate$breakCollectedBlocks(List<@NotNull BlockPos> blocksToMine) {
         // Extra blocks still go through vanilla destroyBlock/playerDestroy so drops, Fortune,
         // Silk Touch, exhaustion, and normal tool durability stay vanilla. Zero-hardness blocks
         // need the fallback in excamate$breakExcaMateBlock because vanilla deliberately skips them.
@@ -301,15 +279,15 @@ public abstract class ServerPlayerGameModeMixin {
         for (BlockPos blockPos : blocksToMine) {
             if (!excamate$isVeinMiningActive() || excamate$getSafeExtraToolUses() <= 0) break;
 
-            if (excamate$breakExcaMateBlock(blockPos)) {
-                minedPositions.add(blockPos);
-            }
+            excamate$breakExcaMateBlock(blockPos);
         }
     }
 
     private boolean excamate$breakExcaMateBlock(@NotNull BlockPos blockPos) {
         boolean wasProcessingExcaMateBreak = excamate$processingExcaMateBreak;
         BlockState state = level.getBlockState(blockPos);
+        // A previous break can change the world after Vein or Excavate collected its targets.
+        if (state.isAir() || !excamate$canMineWithExcaMate(blockPos, state)) return false;
         ItemStack heldItem = player.getMainHandItem();
         int zeroHardnessToolDamage = excamate$getZeroHardnessToolDamage(blockPos, state, heldItem);
         excamate$breakingBlock = true;
@@ -448,7 +426,23 @@ public abstract class ServerPlayerGameModeMixin {
         @NotNull ExcaMateConfig config
     ) {
         return excamate$isNeverMineableBlock(state)
+            && !excamate$supportsDeepFreezeAttachment(pos)
             && ExcaMateMiningRules.canMineWithExcaMate(player, state, config);
+    }
+
+    private boolean excamate$supportsDeepFreezeAttachment(@NotNull BlockPos pos) {
+        for (Direction face : Direction.values()) {
+            BlockPos neighborPos = pos.relative(face);
+            if (!level.isInWorldBounds(neighborPos) || !level.hasChunkAt(neighborPos)) continue;
+            BlockState neighbor = level.getBlockState(neighborPos);
+            if (neighbor.is(Blocks.ICE_CRYSTAL) && neighbor.getValue(AbstractCrystalClusterBlock.FACING) == face) {
+                return true;
+            }
+            if (neighbor.is(Blocks.ICICLE) && neighbor.getValue(SpeleothemBlock.TIP_DIRECTION) == face) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // Blocks that can never be vein-mined regardless of the allow list.
@@ -521,7 +515,8 @@ public abstract class ServerPlayerGameModeMixin {
         return ExcaMateNetworking.isVeinKeyHeld(player);
     }
 
-    private boolean excamate$shouldAutoPickupExcaMateDrops(@NotNull BlockState sourceState) {
+    @Override
+    public boolean excamate$shouldAutoPickupExcaMateDrops(@NotNull BlockState sourceState) {
         ExcaMateConfig config = ExcaMate.config;
         return config != null
             && config.autoPickup
@@ -571,9 +566,7 @@ public abstract class ServerPlayerGameModeMixin {
         if (!cropState.canSurvive(level, pos)) return;
         if (!level.setBlock(pos, cropState, Block.UPDATE_ALL)) return;
 
-        SoundType soundType = cropState.getSoundType();
-        level.playSound(null, pos, soundType.getPlaceSound(), SoundSource.BLOCKS,
-            (soundType.getVolume() + 1.0F) / 2.0F, soundType.getPitch() * 0.8F);
+        excamate$playPlacementSound(pos, cropState);
 
         if (!isCreative()) {
             offhandStack.shrink(1);
@@ -596,21 +589,21 @@ public abstract class ServerPlayerGameModeMixin {
         if (!torchState.canSurvive(level, pos)) return false;
         if (!level.setBlock(pos, torchState, Block.UPDATE_ALL)) return false;
 
-        SoundType soundType = torchState.getSoundType();
-        level.playSound(
-            null,
-            pos,
-            soundType.getPlaceSound(),
-            SoundSource.BLOCKS,
-            (soundType.getVolume() + 1.0F) / 2.0F,
-            soundType.getPitch() * 0.8F
-        );
+        excamate$playPlacementSound(pos, torchState);
 
         if (!isCreative()) {
             torchStack.shrink(1);
         }
 
         return true;
+    }
+
+    private void excamate$playPlacementSound(@NotNull BlockPos pos, @NotNull BlockState state) {
+        BlockSoundSet sounds = state.getSounds(level);
+        sounds.placeSound().ifPresent(sound -> level.playSound(
+            null, pos, sound.value(), SoundSource.BLOCKS,
+            (sounds.volume() + 1.0F) / 2.0F, sounds.pitch() * 0.8F
+        ));
     }
 
     private int excamate$stopXpCapture() {
@@ -620,36 +613,4 @@ public abstract class ServerPlayerGameModeMixin {
         return ExcaMateXpCapture.stop();
     }
 
-    // Sweeps one bounding box covering every position broken this swing, rather than a separate
-    // 1-block box per position. Plants like chorus, bamboo, and sugar cane cascade-break when their
-    // support is removed, dropping items at the cascaded block's own position — which may be well
-    // away from any position ExcaMate actually targeted — so a wide single sweep is needed to catch them.
-    private void excamate$stashDropsAround(@NotNull List<@NotNull BlockPos> positions) {
-        if (positions.isEmpty()) return;
-
-        AABB pickupArea = new AABB(positions.get(0));
-        for (int i = 1; i < positions.size(); i++) {
-            pickupArea = pickupArea.minmax(new AABB(positions.get(i)));
-        }
-
-        excamate$stashDropsIn(pickupArea.inflate(1.0));
-    }
-
-    private void excamate$stashDropsIn(@NotNull AABB area) {
-        List<@NotNull ItemEntity> itemEntities = level.getEntitiesOfClass(ItemEntity.class, area);
-
-        for (ItemEntity itemEntity : itemEntities) {
-            ItemStack stack = itemEntity.getItem();
-            if (stack.isEmpty()) continue;
-
-            ItemStack remaining = stack.copy();
-            if (player.getInventory().add(remaining)) {
-                itemEntity.discard();
-            } else {
-                itemEntity.setItem(remaining);
-            }
-        }
-
-        player.getInventory().setChanged();
-    }
 }

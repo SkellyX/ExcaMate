@@ -103,6 +103,18 @@ public final class ExcaMateMiningRules {
         Blocks.SOUL_SAND, Blocks.SOUL_SOIL, Blocks.MUD, Blocks.SNOW_BLOCK
     );
 
+    // Default eligibility is curated; vanilla tags determine the tools for these blocks.
+    private static final Set<Block> DEEP_FREEZE_BLOCKS = Set.of(
+        Blocks.CALCITE_PILLAR, Blocks.CALCITE_SLAB, Blocks.CALCITE_STAIRS, Blocks.CALCITE_WALL,
+        Blocks.POLISHED_CALCITE, Blocks.POLISHED_CALCITE_SLAB, Blocks.POLISHED_CALCITE_STAIRS,
+        Blocks.POLISHED_CALCITE_WALL, Blocks.POLISHED_CALCITE_BRICKS, Blocks.POLISHED_CALCITE_BRICK_SLAB,
+        Blocks.POLISHED_CALCITE_BRICK_STAIRS, Blocks.POLISHED_CALCITE_BRICK_WALL,
+        Blocks.PACKED_ICE_BRICKS, Blocks.PACKED_ICE_BRICK_SLAB, Blocks.PACKED_ICE_BRICK_STAIRS,
+        Blocks.PACKED_ICE_BRICK_WALL, Blocks.CHISELED_PACKED_ICE, Blocks.CHISELED_SOULSHALE,
+        Blocks.SNOW_BRICKS, Blocks.SNOW_BRICK_SLAB, Blocks.SNOW_BRICK_STAIRS, Blocks.SNOW_BRICK_WALL,
+        Blocks.ICE_CRYSTAL
+    );
+
     // Tall, single-column plants (like trees) where a vein should reach the whole stalk regardless of player distance.
     private static final Set<@NotNull Block> TALL_PLANT_BLOCKS = Set.of(
         Blocks.SUGAR_CANE, Blocks.CACTUS, Blocks.BAMBOO,
@@ -175,7 +187,8 @@ public final class ExcaMateMiningRules {
     }
 
     public static boolean isDefaultSupportedBlock(@NotNull BlockState state) {
-        return isVeinMineableBlock(state) && state.getBlock() != Blocks.ANCIENT_DEBRIS;
+        return DEEP_FREEZE_BLOCKS.contains(state.getBlock())
+            || (isVeinMineableBlock(state) && !state.is(Blocks.ANCIENT_DEBRIS));
     }
 
     public static boolean canMineWithExcaMate(
@@ -184,6 +197,8 @@ public final class ExcaMateMiningRules {
         @NotNull ExcaMateConfig config
     ) {
         Block block = state.getBlock();
+        // Removing an icicle segment can turn the remaining segments into falling blocks.
+        if (block == Blocks.ICICLE) return false;
         if (config.isVeinMineBlockBlocked(block)) return false;
         boolean defaultSupported = isDefaultSupportedBlock(state);
         boolean extraSupported = config.isExtraVeinMineBlockAllowed(block);
@@ -200,12 +215,9 @@ public final class ExcaMateMiningRules {
         return TALL_PLANT_BLOCKS.contains(state.getBlock());
     }
 
-    // Plants that vanilla connects via a support chain: removing one link collapses every
-    // disconnected piece above/around it, each dropping items at its own position rather than
-    // wherever the player actually broke a block. Auto-pickup needs to sweep the whole connected
-    // structure for these, not just the positions ExcaMate itself broke.
+    // Vanilla schedules a block tick when these plants lose their support.
     public static boolean isCascadingPlantBlock(@NotNull BlockState state) {
-        return isTallPlantBlock(state) || state.getBlock() == Blocks.CHORUS_PLANT;
+        return isTallPlantBlock(state) || state.is(Blocks.CHORUS_PLANT) || state.is(Blocks.CHORUS_FLOWER);
     }
 
     public static boolean isWoodBlock(@NotNull BlockState state) {
@@ -228,7 +240,13 @@ public final class ExcaMateMiningRules {
 
     public static boolean canUseCorrectToolForBlock(@NotNull Player player, @NotNull BlockState state) {
         ItemStack heldItem = player.getMainHandItem();
-        if (heldItem.isEmpty()) return false;
+        if (heldItem.isEmpty()) {
+            // These plants yield their item in vanilla with an empty hand. This enables
+            // pickup for the manual break and vanilla collapse; automated breaks still need a tool.
+            return !state.requiresCorrectToolForDrops()
+                && (state.is(Blocks.BAMBOO) || state.is(Blocks.SUGAR_CANE) || state.is(Blocks.CACTUS)
+                    || state.is(Blocks.KELP) || state.is(Blocks.KELP_PLANT));
+        }
 
         // Use vanilla mining tags as well as ExcaMate's default categories. This is
         // important for extra allow-listed blocks: they may not appear in our curated

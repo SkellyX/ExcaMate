@@ -324,12 +324,9 @@ public final class ExcaMateConfigScreen {
             int x,
             int width,
             int height,
-            int mouseX,
-            int mouseY,
-            boolean selected,
-            float delta
+            boolean selected
         ) {
-            boolean hovered = isMouseOver(mouseX, mouseY);
+            boolean hovered = isMouseOver(graphics.mouseX(), graphics.mouseY());
             if (selected) {
                 graphics.fill(x, y + 1, x + width - 12, y + height - 1, 0x66FFFFFF);
             } else if (hovered) {
